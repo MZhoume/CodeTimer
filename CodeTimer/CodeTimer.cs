@@ -13,6 +13,9 @@ namespace CodeTimer
         /// </summary>
         public static void Evaluate(string displayName, Action action, int iterationCount, IOutput output)
         {
+            if (displayName is null) throw new ArgumentNullException(nameof(displayName));
+            if (action is null) throw new ArgumentNullException(nameof(action));
+            if (iterationCount <= 0) throw new ArgumentOutOfRangeException(nameof(iterationCount), "iterationCount must be at least 1.");
             if (output is null) throw new ArgumentNullException(nameof(output));
 
             Initialize(output);
@@ -45,7 +48,11 @@ namespace CodeTimer
             }
 
             ulong cycleCount = 0;
-            QueryThreadCycleTime(GetCurrentThread(), ref cycleCount);
+            if (!QueryThreadCycleTime(GetCurrentThread(), ref cycleCount))
+            {
+                return 0;
+            }
+
             return cycleCount;
         }
 
@@ -88,9 +95,10 @@ namespace CodeTimer
 
             var watch = new Stopwatch();
             watch.Start();
-            ulong cycleCount = GetCycleCount();
+            ulong cycleCountStart = GetCycleCount();
             for (var i = 0; i < iteration; i++) action();
-            ulong cpuCycles = GetCycleCount() - cycleCount;
+            ulong cycleCountEnd = GetCycleCount();
+            ulong cpuCycles = cycleCountEnd >= cycleCountStart ? cycleCountEnd - cycleCountStart : 0;
             watch.Stop();
 
             output.ForegroundColor = ConsoleColor.Green;
