@@ -1,38 +1,19 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System;
 
 namespace CodeTimer
 {
-    class ConsoleOutput : IOutput
+    internal sealed class ConsoleOutput : IOutput
     {
         public ConsoleColor ForegroundColor
         {
-            get
-            {
-                return Console.ForegroundColor;
-            }
-            set
-            {
-                Console.ForegroundColor = value;
-            }
+            get => Console.ForegroundColor;
+            set => Console.ForegroundColor = value;
         }
 
-        public void Write(string str)
-        {
-            Console.Write(str);
-        }
+        public void Write(string str) => Console.Write(str);
 
-        public void WriteLine()
-        {
-            Console.WriteLine();
-        }
+        public void WriteLine() => Console.WriteLine();
 
-        public void WriteLine(string str)
-        {
-            Console.WriteLine(str);
-        }
+        public void WriteLine(string str) => Console.WriteLine(str);
     }
 }

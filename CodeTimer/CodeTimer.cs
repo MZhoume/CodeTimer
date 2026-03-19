@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -9,35 +8,42 @@ namespace CodeTimer
     // ReSharper disable once UnusedMember.Global
     public static class CodeTimer
     {
-        public static void Evaluate(string displayName, Action action,
-            int iterationCount, bool isInConsole)
+        /// <summary>
+        /// Evaluates the performance of <paramref name="action"/> using a custom <see cref="IOutput"/>.
+        /// </summary>
+        public static void Evaluate(string displayName, Action action, int iterationCount, IOutput output)
         {
-            IOutput output;
-            if (isInConsole)
-            {
-                output = new ConsoleOutput();
-            }
-            else
-            {
-                output = new DebugOutput();
-            }
+            if (output is null) throw new ArgumentNullException(nameof(output));
 
             Initialize(output);
-
             Monitor(displayName, iterationCount, action, output);
-
             End();
+        }
+
+        /// <summary>
+        /// Evaluates the performance of <paramref name="action"/>, writing results to the console
+        /// when <paramref name="isInConsole"/> is <c>true</c>, or to the debug output otherwise.
+        /// </summary>
+        public static void Evaluate(string displayName, Action action, int iterationCount, bool isInConsole = true)
+        {
+            IOutput output = isInConsole ? (IOutput)new ConsoleOutput() : new DebugOutput();
+            Evaluate(displayName, action, iterationCount, output);
         }
 
         [DllImport("kernel32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        static extern bool QueryThreadCycleTime(IntPtr threadHandle, ref ulong cycleTime);
+        private static extern bool QueryThreadCycleTime(IntPtr threadHandle, ref ulong cycleTime);
 
         [DllImport("kernel32.dll")]
-        static extern IntPtr GetCurrentThread();
+        private static extern IntPtr GetCurrentThread();
 
         private static ulong GetCycleCount()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                return 0;
+            }
+
             ulong cycleCount = 0;
             QueryThreadCycleTime(GetCurrentThread(), ref cycleCount);
             return cycleCount;
@@ -50,7 +56,7 @@ namespace CodeTimer
 
             output.WriteLine();
 
-            // Let JIT compile the Monitor method first
+            // Warm up the JIT for the Monitor method before real measurements.
             Monitor("", 1, () => { }, output);
         }
 
@@ -58,17 +64,17 @@ namespace CodeTimer
         {
             Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.Normal;
             Thread.CurrentThread.Priority = ThreadPriority.Normal;
-            GC.Collect();
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced);
         }
-        
-        private static void Monitor(string name, int iteration, Action action, IOutput outPut)
+
+        private static void Monitor(string name, int iteration, Action action, IOutput output)
         {
             if (string.IsNullOrEmpty(name)) return;
-            
-            var currentForeColor = outPut.ForegroundColor;
-            outPut.ForegroundColor = ConsoleColor.Yellow;
-            outPut.WriteLine(name + "\t==========>");
-            
+
+            var currentForeColor = output.ForegroundColor;
+            output.ForegroundColor = ConsoleColor.Yellow;
+            output.WriteLine($"{name}\t===========>");
+
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced);
             var gcCounts = new int[GC.MaxGeneration + 1];
             for (var i = 0; i <= GC.MaxGeneration; i++)
@@ -76,9 +82,9 @@ namespace CodeTimer
                 gcCounts[i] = GC.CollectionCount(i);
             }
 
-            outPut.ForegroundColor = ConsoleColor.Green;
-            outPut.WriteLine("Start running...");
-            outPut.ForegroundColor = currentForeColor;
+            output.ForegroundColor = ConsoleColor.Green;
+            output.WriteLine("Start running...");
+            output.ForegroundColor = currentForeColor;
 
             var watch = new Stopwatch();
             watch.Start();
@@ -87,27 +93,26 @@ namespace CodeTimer
             ulong cpuCycles = GetCycleCount() - cycleCount;
             watch.Stop();
 
-            outPut.ForegroundColor = ConsoleColor.Green;
-            outPut.WriteLine("End running...");
+            output.ForegroundColor = ConsoleColor.Green;
+            output.WriteLine("End running...");
 
-            outPut.WriteLine();
-            outPut.ForegroundColor = ConsoleColor.Cyan;
-            outPut.WriteLine("\t\t\t-------------------------");
-            outPut.WriteLine("\t\t\t|Time Elapsed:\t" 
-                + watch.ElapsedMilliseconds.ToString("N0") + "ms\t|");
-            outPut.WriteLine("\t\t\t|CPU Cycles:\t" + cpuCycles.ToString("N0") + "\t|");
-            
+            output.WriteLine();
+            output.ForegroundColor = ConsoleColor.Cyan;
+            output.WriteLine("\t\t\t-------------------------");
+            output.WriteLine($"\t\t\t|Time Elapsed:\t{watch.ElapsedMilliseconds:N0}ms\t|");
+            output.WriteLine($"\t\t\t|CPU Cycles:\t{cpuCycles:N0}\t|");
+
             for (var i = 0; i <= GC.MaxGeneration; i++)
             {
                 int count = GC.CollectionCount(i) - gcCounts[i];
-                outPut.WriteLine("\t\t\t|Gen " + i + ": \t" + count + "\t|");
+                output.WriteLine($"\t\t\t|Gen {i}: \t{count}\t|");
             }
 
-            outPut.WriteLine("\t\t\t-------------------------");
-            outPut.ForegroundColor = ConsoleColor.Yellow;
-            outPut.WriteLine("\t\t\t\t\t\t<==========\t" + name);
-            outPut.ForegroundColor = currentForeColor;
-            outPut.WriteLine();
+            output.WriteLine("\t\t\t-------------------------");
+            output.ForegroundColor = ConsoleColor.Yellow;
+            output.WriteLine($"\t\t\t\t\t\t<==========\t{name}");
+            output.ForegroundColor = currentForeColor;
+            output.WriteLine();
         }
     }
 }
