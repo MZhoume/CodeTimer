@@ -11,6 +11,10 @@ namespace CodeTimer
         /// <summary>
         /// Evaluates the performance of <paramref name="action"/> using a custom <see cref="IOutput"/>.
         /// </summary>
+        /// <param name="displayName">The display name shown in the output for this evaluation.</param>
+        /// <param name="action">The action whose performance is measured.</param>
+        /// <param name="iterationCount">The number of times <paramref name="action"/> is executed.</param>
+        /// <param name="output">The output implementation to write results to.</param>
         public static void Evaluate(string displayName, Action action, int iterationCount, IOutput output)
         {
             if (output is null) throw new ArgumentNullException(nameof(output));
@@ -24,6 +28,12 @@ namespace CodeTimer
         /// Evaluates the performance of <paramref name="action"/>, writing results to the console
         /// when <paramref name="isInConsole"/> is <c>true</c>, or to the debug output otherwise.
         /// </summary>
+        /// <param name="displayName">The display name shown in the output for this evaluation.</param>
+        /// <param name="action">The action whose performance is measured.</param>
+        /// <param name="iterationCount">The number of times <paramref name="action"/> is executed.</param>
+        /// <param name="isInConsole">
+        /// If <c>true</c>, results are written to the console; otherwise they are written to the debug output.
+        /// </param>
         public static void Evaluate(string displayName, Action action, int iterationCount, bool isInConsole = true)
         {
             IOutput output = isInConsole ? (IOutput)new ConsoleOutput() : new DebugOutput();
